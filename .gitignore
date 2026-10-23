@@ -1,0 +1,26 @@
+# Virtual Environment (Crucial)
+venv/
+ENV/
+env/
+
+# Python Cache & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE & Editor Settings
+.vscode/
+.idea/
+
+# Environment / API Keys (if you use a .env file later)
+.env
+*.env
+
+# FAISS / Vector Index storage (if generated locally)
+faiss_index/
+*.index
+*.pkl
+
+# Uploaded or test PDFs / temporary data
+*.pdf
+data/
