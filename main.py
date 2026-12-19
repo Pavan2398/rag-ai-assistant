@@ -4,7 +4,10 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 import streamlit as st
 import tempfile
 from document_embedding import process_document
-from vector_storage import create_vector_store
+from vector_storage import (
+    create_vector_store,
+    load_vector_store
+)
 from rag_backend import setup_rag_chain
 
 print("Initializing Streamlit app....")
@@ -17,7 +20,32 @@ Upload a PDF document, and ask questions about its content. The AI will retrieve
 
 # Initialize session state for the RAG chain
 if "rag_chain" not in st.session_state:
+
     st.session_state.rag_chain = None
+
+    # Attempt to load an existing FAISS index
+    try:
+        vector_store = load_vector_store()
+
+        if vector_store is not None:
+
+            st.session_state.rag_chain = setup_rag_chain(
+                vector_store
+            )
+
+            st.success(
+                "Previously indexed documents restored successfully!"
+            )
+
+        else:
+            st.info(
+                "No saved FAISS index found. "
+                "Upload a PDF to get started."
+            )
+
+    except Exception as e:
+
+        st.error(f"Could not load saved FAISS index: {e}")
 
 # Sidebar for file upload
 with st.sidebar:
@@ -32,7 +60,8 @@ with st.sidebar:
                 tmp_path = tmp_file.name
             
             # Execute the pipeline
-            chunks = process_document(tmp_path)
+            # chunks = process_document(tmp_path)
+            chunks = process_document(tmp_path,source_name=uploaded_file.name)
             vector_store = create_vector_store(chunks)
             st.session_state.rag_chain = setup_rag_chain(vector_store)
             
