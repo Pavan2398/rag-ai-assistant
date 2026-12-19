@@ -68,6 +68,7 @@ with st.sidebar:
             os.remove(tmp_path) # Cleanup
             st.success("Document successfully processed!")
 
+
 # Main chat interface
 user_query = st.text_input("Ask a question about the document:")
 
@@ -77,10 +78,78 @@ if user_query:
     else:
         with st.spinner("Searching for answers..."):
             response = st.session_state.rag_chain.invoke({"input": user_query})
-            
-            st.markdown("### Answer:")
-            st.write(response["answer"])
-            
-            with st.expander("View Source Context"):
-                for i, doc in enumerate(response["context"]):
-                    st.write(f"**Chunk {i+1}:** {doc.page_content}")
+
+        st.markdown("### Answer:")
+        st.write(response["answer"])
+
+        # Display the retrieved source context
+        with st.expander("View Source Context"):
+
+            retrieved_documents = response["context"]
+
+            # Store unique source-page combinations.
+            citations = []
+            seen_citations = set()
+
+            for i, doc in enumerate(retrieved_documents):
+
+                metadata = doc.metadata
+
+                source_name = metadata.get(
+                    "title",
+                    metadata.get("source", "Unknown Source")
+                )
+
+                page_numbers = metadata.get("page_numbers", [])
+
+                # Backward compatibility with chunks containing
+                # only a single page_number.
+                if not page_numbers:
+                    page_number = metadata.get("page_number")
+
+                    if page_number is not None:
+                        page_numbers = [page_number]
+
+                st.markdown(f"### Retrieved Chunk {i + 1}")
+
+                chunk_id = metadata.get("chunk_id", "Not available")
+                st.caption(f"Chunk ID: {chunk_id}")
+
+                st.write(doc.page_content)
+
+                if page_numbers:
+
+                    valid_pages = sorted({
+                        page for page in page_numbers
+                        if isinstance(page, int)
+                        and not isinstance(page, bool)
+                        and page >= 1
+                    })
+
+                    if valid_pages:
+                        for page in valid_pages:
+                            citation_key = (source_name, page)
+
+                            if citation_key not in seen_citations:
+                                seen_citations.add(citation_key)
+                                citations.append(
+                                    f"{source_name} — Page {page}"
+                                )
+
+                else:
+                    citation_key = (source_name, None)
+
+                    if citation_key not in seen_citations:
+                        seen_citations.add(citation_key)
+                        citations.append(
+                            f"{source_name} — Page unavailable"
+                        )
+
+            # Display the final source citations.
+            st.markdown("### Sources")
+
+            if citations:
+                for index, citation in enumerate(citations, start=1):
+                    st.markdown(f"{index}. {citation}")
+            else:
+                st.info("No source citations available.")
